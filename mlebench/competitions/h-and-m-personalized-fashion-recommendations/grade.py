@@ -4,6 +4,14 @@ from mlebench.grade_helpers import InvalidSubmissionError
 from mlebench.metrics import mean_average_precision_at_k
 
 
+def _article_ids(prediction: object) -> list[str]:
+    # CSV inference can strip leading zeros from article IDs in the prepared answers
+    # or single-item predictions. Match the ten-digit format in the sample submission.
+    if isinstance(prediction, float) and prediction.is_integer():
+        prediction = int(prediction)
+    return [article.zfill(10) for article in str(prediction).split(" ")]
+
+
 def prepare_for_metric(submission: pd.DataFrame, answers: pd.DataFrame) -> dict:
     # Answers checks
     assert set(answers.columns) == {
@@ -28,8 +36,8 @@ def prepare_for_metric(submission: pd.DataFrame, answers: pd.DataFrame) -> dict:
     submission = submission.sort_values("customer_id").reset_index(drop=True)
     answers = answers.sort_values("customer_id").reset_index(drop=True)
 
-    y_true = answers["prediction"].astype(str).str.split(" ").apply(set).tolist()
-    y_pred = submission["prediction"].astype(str).str.split(" ").tolist()
+    y_true = answers["prediction"].map(_article_ids).apply(set).tolist()
+    y_pred = submission["prediction"].map(_article_ids).tolist()
 
     return {"actual": y_true, "predicted": y_pred}
 
