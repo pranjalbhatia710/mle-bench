@@ -31,6 +31,8 @@ def prepare_for_metric(submission: pd.DataFrame, answers: pd.DataFrame) -> dict:
 
     # Filter the submission to only consider the customer_ids that exist in answers
     submission = submission[submission["customer_id"].isin(answers["customer_id"])]
+    if not submission["customer_id"].is_unique:
+        raise InvalidSubmissionError("Expected one prediction row per scored customer_id.")
 
     # Sort to ensure we're grading the right rows
     submission = submission.sort_values("customer_id").reset_index(drop=True)

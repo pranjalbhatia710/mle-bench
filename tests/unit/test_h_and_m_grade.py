@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from mlebench.grade_helpers import InvalidSubmissionError
 from mlebench.utils import import_fn, load_answers, read_csv
 
 COMPETITION = "mlebench.competitions.h-and-m-personalized-fashion-recommendations"
@@ -52,3 +53,21 @@ def test_blank_unscored_customer_does_not_change_single_article_prediction():
     answers = read_csv(StringIO("customer_id,prediction\ndef,706016001\n"))
     submission = read_csv(StringIO("customer_id,prediction\nabc,\ndef,0706016001\n"))
     assert grade(submission, answers) == 1.0
+
+
+@pytest.mark.parametrize("extra_prediction", ["706016001", "706016002"])
+def test_reject_duplicate_scored_customer(extra_prediction: str):
+    answers = read_csv(StringIO("customer_id,prediction\na,706016001\nb,706016002\n"))
+    submission = read_csv(
+        StringIO(f"customer_id,prediction\na,706016001\na,{extra_prediction}\nb,706016003\n")
+    )
+    with pytest.raises(InvalidSubmissionError, match="customer_id"):
+        grade(submission, answers)
+
+
+def test_only_scored_customers_affect_alignment():
+    answers = read_csv(StringIO("customer_id,prediction\na,706016001\nb,706016002\n"))
+    submission = read_csv(
+        StringIO("customer_id,prediction\nb,706016003\nz,706016001\na,706016001\nz,706016002\n")
+    )
+    assert grade(submission, answers) == 0.5
